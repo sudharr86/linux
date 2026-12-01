@@ -1402,6 +1402,14 @@ static int __neigh_update(struct neighbour *neigh, const u8 *lladdr,
 	    (old & (NUD_NOARP | NUD_PERMANENT)))
 		goto out;
 
+	if ((flags & NEIGH_UPDATE_F_EXT_VALIDATED) && dev->addr_len &&
+	    !lladdr && !(old & NUD_VALID)) {
+		NL_SET_ERR_MSG(extack, "No link layer address given");
+		err = -EINVAL;
+		new = old;
+		goto out;
+	}
+
 	neigh_update_flags(neigh, flags, &notify, &gc_update, &managed_update);
 	if (flags & (NEIGH_UPDATE_F_USE | NEIGH_UPDATE_F_MANAGED)) {
 		new = old & ~NUD_PERMANENT;
@@ -2200,6 +2208,11 @@ static int neigh_add(struct sk_buff *skb, struct nlmsghdr *nlh,
 			if (!(state & NUD_VALID)) {
 				NL_SET_ERR_MSG(extack,
 					       "Cannot create externally validated neighbor with an invalid state");
+				err = -EINVAL;
+				goto out;
+			}
+			if (dev->addr_len && !lladdr) {
+				NL_SET_ERR_MSG(extack, "No link layer address given");
 				err = -EINVAL;
 				goto out;
 			}
